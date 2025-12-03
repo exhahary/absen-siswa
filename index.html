@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Presensi Siswa & Lokasi</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; padding: 20px; }
+        .container { background: white; width: 100%; max-width: 400px; padding: 25px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #333; margin-bottom: 20px; }
+        label { font-weight: bold; font-size: 14px; display: block; margin-top: 10px; }
+        input, select { width: 100%; padding: 12px; margin-top: 5px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; margin-top: 20px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-absen { background-color: #28a745; color: white; }
+        .btn-absen:hover { background-color: #218838; }
+        .btn-register { background-color: #007bff; color: white; margin-top: 10px; }
+        .btn-register:hover { background-color: #0069d9; }
+        .hidden { display: none; }
+        #status { margin-top: 15px; text-align: center; font-size: 14px; }
+        .tabs { display: flex; justify-content: center; margin-bottom: 20px; border-bottom: 1px solid #ddd; }
+        .tab-btn { background: none; color: #666; border: none; padding: 10px 20px; border-bottom: 2px solid transparent; width: auto; margin: 0; }
+        .tab-btn.active { border-bottom: 2px solid #007bff; color: #007bff; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Sistem Presensi</h2>
+    
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('absen')">Absensi</button>
+        <button class="tab-btn" onclick="switchTab('daftar')">Daftar HP</button>
+    </div>
+
+    <div id="form-absen">
+        <label>NIS</label>
+        <input type="number" id="absen_nis" placeholder="Masukkan NIS">
+        
+        <label>Kelas</label>
+        <select id="absen_kelas">
+            <option value="X-1">X-1</option>
+            <option value="X-2">X-2</option>
+	    <option value="X-3">X-3</option>
+	    <option value="X-4">X-4</option>
+	    <option value="X-5">X-5</option>
+	    <option value="X-6">X-6</option>
+	    <option value="X-7">X-7</option>            
+        </select>
+
+        <button class="btn-absen" onclick="kirimAbsensi()">Kirim Kehadiran</button>
+    </div>
+
+    <div id="form-daftar" class="hidden">
+        <div style="background-color: #fff3cd; color: #856404; padding: 10px; font-size: 12px; border-radius: 5px; margin-bottom: 10px;">
+            ⚠️ <strong>Perhatian:</strong> HP ini akan dikunci untuk NIS yang didaftarkan. Anda tidak bisa absen menggunakan HP teman.
+        </div>
+        <label>NIS</label>
+        <input type="number" id="reg_nis" placeholder="Masukkan NIS">
+        
+        <label>Nama Lengkap</label>
+        <input type="text" id="reg_nama" placeholder="Nama Siswa">
+
+        <label>Kelas</label>
+        <select id="reg_kelas">
+            <option value="X-1">X-1</option>
+            <option value="X-2">X-2</option>
+	    <option value="X-3">X-3</option>
+	    <option value="X-4">X-4</option>
+	    <option value="X-5">X-5</option>
+	    <option value="X-6">X-6</option>
+	    <option value="X-7">X-7</option>
+        </select>
+
+        <button class="btn-register" onclick="daftarHP()">Daftarkan Perangkat Ini</button>
+    </div>
+
+    <p id="status"></p>
+</div>
+
+<script>
+    // MASUKKAN URL DEPLOYMENT GOOGLE SCRIPT ANDA DI SINI
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxbcnC_8C2IiGCsoZ0w14upk8eEb4j1wz2MiDyWNUFxsdfOVdhBI900UrMLs4Ksu5NEIQ/exec'; 
+
+    // Fungsi Switch Tab
+    function switchTab(mode) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        if(mode === 'absen') {
+            document.getElementById('form-absen').classList.remove('hidden');
+            document.getElementById('form-daftar').classList.add('hidden');
+            document.querySelector('.tab-btn:nth-child(1)').classList.add('active');
+        } else {
+            document.getElementById('form-absen').classList.add('hidden');
+            document.getElementById('form-daftar').classList.remove('hidden');
+            document.querySelector('.tab-btn:nth-child(2)').classList.add('active');
+        }
+        document.getElementById('status').innerText = "";
+    }
+
+    // Generate / Ambil Device ID Unik
+    function getDeviceID() {
+        let deviceId = localStorage.getItem("siswa_device_id");
+        if (!deviceId) {
+            deviceId = 'ID-' + Math.random().toString(36).substr(2, 9) + '-' + Date.now();
+            localStorage.setItem("siswa_device_id", deviceId);
+        }
+        return deviceId;
+    }
+
+    // Fungsi Daftarkan HP
+    function daftarHP() {
+        const nis = document.getElementById('reg_nis').value;
+        const nama = document.getElementById('reg_nama').value;
+        const kelas = document.getElementById('reg_kelas').value;
+        const deviceId = getDeviceID();
+        const btn = document.querySelector('.btn-register');
+
+        if (!nis || !nama) return alert("Lengkapi semua data!");
+
+        btn.innerText = "Mendaftarkan...";
+        btn.disabled = true;
+
+        fetch(SCRIPT_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: "register", nis, nama, kelas, deviceId })
+        })
+        .then(res => res.json())
+        .then(data => {
+            alert(data.message);
+            if(data.result === 'success') switchTab('absen');
+            btn.innerText = "Daftarkan Perangkat Ini";
+            btn.disabled = false;
+        })
+        .catch(err => {
+            console.error(err);
+            alert("Gagal koneksi ke server");
+            btn.disabled = false;
+        });
+    }
+
+    // Fungsi Kirim Absensi dengan Lokasi
+    function kirimAbsensi() {
+        const nis = document.getElementById('absen_nis').value;
+        const kelas = document.getElementById('absen_kelas').value;
+        const deviceId = getDeviceID(); // Ambil ID yang tersimpan di HP ini
+        const btn = document.querySelector('.btn-absen');
+        const status = document.getElementById('status');
+
+        if (!nis) return alert("Masukkan NIS!");
+
+        status.innerText = "Mengambil Lokasi...";
+        btn.disabled = true;
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition((position) => {
+                const lat = position.coords.latitude;
+                const long = position.coords.longitude;
+                
+                status.innerText = "Mengirim Data...";
+
+                fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: "absen", nis, kelas, deviceId, lat, long })
+                })
+                .then(res => res.json())
+                .then(data => {
+                    alert(data.message);
+                    status.innerText = data.message;
+                    btn.disabled = false;
+                });
+
+            }, (error) => {
+                alert("Wajib mengizinkan lokasi untuk absen!");
+                status.innerText = "Gagal mengambil lokasi.";
+                btn.disabled = false;
+            });
+        } else {
+            alert("Browser tidak mendukung lokasi.");
+        }
+    }
+</script>
+
+</body>
+</html>
